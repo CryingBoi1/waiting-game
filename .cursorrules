@@ -1,0 +1,11 @@
+Project requirements:
+
+Use Python and Streamlit.
+Keep the project code simple.
+Keep the main application code in app.py.
+Use clear variable and function names.
+Avoid unnecessary libraries.
+Do not create additional files.
+Do not add unnecessary comments.Keep the interface minimalistic.
+
+Always prioritize readable and understandable code over complex solutions.
