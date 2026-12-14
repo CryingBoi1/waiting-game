@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f2eb">
+    <meta name="theme-color" content="#ffffff">
     <title>Waiting Game</title>
     <style>
       :root {
         color-scheme: light;
         font-family: Arial, sans-serif;
-        color: #24231f;
-        background: #f5f2eb;
+        color: #222;
+        background: white;
       }
 
       * {
@@ -23,96 +23,88 @@
         margin: 0;
         display: grid;
         place-items: center;
-        padding: 24px;
+        padding: 16px;
       }
 
       main {
         width: min(100%, 560px);
-        padding: 48px 40px;
-        border: 1px solid #e3dfd5;
-        border-radius: 20px;
-        background: #fffefa;
+        padding: 16px;
         text-align: center;
-        box-shadow: 0 18px 50px rgb(46 41 30 / 7%);
-      }
-
-      .eyebrow {
-        margin: 0 0 10px;
-        color: #777267;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
       }
 
       h1 {
-        margin: 0;
-        font-size: clamp(32px, 8vw, 44px);
-        letter-spacing: -0.05em;
+        margin: 0 0 20px;
+        font-size: clamp(30px, 8vw, 40px);
       }
 
       #status {
         min-height: 24px;
-        margin: 22px 0 4px;
-        color: #777267;
+        margin: 0 0 4px;
+        color: #666;
       }
 
       #timer {
         margin: 0;
-        font-size: clamp(48px, 12vw, 68px);
+        font-size: clamp(48px, 12vw, 64px);
         font-variant-numeric: tabular-nums;
         font-weight: 700;
-        letter-spacing: -0.06em;
       }
 
       #message {
         min-height: 52px;
-        margin: 18px 0 26px;
-        color: #625e54;
-        line-height: 1.6;
+        margin: 16px 0 20px;
+        color: #555;
       }
 
       button {
         min-width: 170px;
-        padding: 13px 22px;
-        border: 0;
-        border-radius: 999px;
-        background: #282720;
+        padding: 10px 16px;
+        border: 1px solid #222;
+        background: #222;
         color: white;
         cursor: pointer;
         font: inherit;
-        font-weight: 700;
-        transition: background 150ms ease, transform 150ms ease;
       }
 
       button:hover {
-        transform: translateY(-1px);
-        background: #48463d;
+        background: #444;
       }
 
       button:focus-visible {
-        outline: 3px solid #c18b49;
+        outline: 2px solid #555;
         outline-offset: 3px;
       }
 
+      #file-button {
+        min-width: 0;
+        margin-bottom: 10px;
+        background: white;
+        color: #222;
+        font-size: 14px;
+      }
+
+      #file-button:hover {
+        background: #f2f2f2;
+      }
+
       #history {
-        margin-top: 40px;
-        padding-top: 24px;
-        border-top: 1px solid #e9e5dc;
+        margin-top: 32px;
+        padding-top: 20px;
+        border-top: 1px solid #ddd;
         text-align: left;
       }
 
       #history h2 {
-        margin: 0 0 14px;
+        margin: 0 0 12px;
         font-size: 15px;
       }
 
       #records {
         display: grid;
-        gap: 9px;
+        gap: 8px;
         margin: 0;
         padding: 0;
-        color: #777267;
+        color: #555;
         font-size: 13px;
         list-style: none;
       }
@@ -123,11 +115,17 @@
         gap: 16px;
       }
 
+      #file-status {
+        min-height: 18px;
+        margin: 8px 0 12px;
+        color: #555;
+        font-size: 12px;
+      }
+
       #storage-notice {
         margin: 12px 0 0;
-        color: #9a3e32;
+        color: #a33;
         font-size: 12px;
-        line-height: 1.5;
       }
 
       [hidden] {
@@ -136,22 +134,19 @@
 
       @media (max-width: 480px) {
         body {
-          padding: 14px;
-        }
-
-        main {
-          padding: 36px 22px;
+          padding: 8px;
         }
       }
     </style>
   </head>
   <body>
     <main>
-      <p class="eyebrow">A game about doing nothing</p>
       <h1>Waiting Game</h1>
       <p id="status" role="status" aria-live="polite">Ready when you are.</p>
       <p id="timer" aria-label="Elapsed time">00:00</p>
       <p id="message">Press start and don't switch to another window or tab.</p>
+      <button id="file-button" type="button">Choose or create records.json</button>
+      <p id="file-status" role="status" aria-live="polite"></p>
       <button id="start-button" type="button">Start</button>
 
       <section id="history" aria-labelledby="history-title">
@@ -189,6 +184,8 @@
       const timerLabel = document.querySelector("#timer");
       const messageLabel = document.querySelector("#message");
       const startButton = document.querySelector("#start-button");
+      const fileButton = document.querySelector("#file-button");
+      const fileStatus = document.querySelector("#file-status");
       const recordsList = document.querySelector("#records");
       const storageNotice = document.querySelector("#storage-notice");
 
@@ -199,6 +196,7 @@
       let shuffledTips = [];
       let currentTipIndex = 0;
       let records = [];
+      let recordsFileHandle = null;
 
       function formatElapsed(totalSeconds) {
         const minutes = Math.floor(totalSeconds / 60);
@@ -209,19 +207,186 @@
       function readRecords() {
         try {
           const savedRecords = JSON.parse(localStorage.getItem(recordsKey) || "[]");
-          if (!Array.isArray(savedRecords)) {
-            throw new Error("Saved game history is not a list.");
-          }
-          return savedRecords.filter((record) =>
-            record &&
-            typeof record.playedAt === "string" &&
-            Number.isInteger(record.durationSeconds) &&
-            record.durationSeconds >= 0
-          );
+          return normalizeRecords(savedRecords);
         } catch (error) {
           storageNotice.textContent = `Could not read saved history: ${error.message}`;
           storageNotice.hidden = false;
           return [];
+        }
+      }
+
+      function normalizeRecords(value) {
+        if (!Array.isArray(value)) {
+          throw new Error("Game history must be a JSON array.");
+        }
+
+        return value.map((record) => {
+          const playedAt = record.playedAt || record.played_at;
+          const durationSeconds = Number.isInteger(record.durationSeconds)
+            ? record.durationSeconds
+            : record.duration_seconds;
+          if (
+            typeof playedAt !== "string" ||
+            Number.isNaN(Date.parse(playedAt)) ||
+            !Number.isInteger(durationSeconds) ||
+            durationSeconds < 0
+          ) {
+            throw new Error("Game history contains an invalid record.");
+          }
+          return { playedAt, durationSeconds };
+        });
+      }
+
+      function mergeRecords(...recordLists) {
+        const uniqueRecords = new Map();
+        recordLists.flat().forEach((record) => {
+          uniqueRecords.set(
+            `${record.playedAt}:${record.durationSeconds}`,
+            record,
+          );
+        });
+        return [...uniqueRecords.values()].sort(
+          (first, second) => Date.parse(first.playedAt) - Date.parse(second.playedAt),
+        );
+      }
+
+      function openHandleDatabase() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open("waiting-game-files", 1);
+          request.onupgradeneeded = () => {
+            request.result.createObjectStore("handles");
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      async function getSavedFileHandle() {
+        const database = await openHandleDatabase();
+        return new Promise((resolve, reject) => {
+          const request = database
+            .transaction("handles", "readonly")
+            .objectStore("handles")
+            .get("records");
+          request.onsuccess = () => {
+            database.close();
+            resolve(request.result || null);
+          };
+          request.onerror = () => {
+            database.close();
+            reject(request.error);
+          };
+        });
+      }
+
+      async function rememberFileHandle(handle) {
+        const database = await openHandleDatabase();
+        return new Promise((resolve, reject) => {
+          const transaction = database.transaction("handles", "readwrite");
+          transaction.objectStore("handles").put(handle, "records");
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onerror = () => {
+            database.close();
+            reject(transaction.error);
+          };
+          transaction.onabort = () => {
+            database.close();
+            reject(transaction.error || new Error("Could not remember the file."));
+          };
+        });
+      }
+
+      function getFileContents() {
+        return JSON.stringify(
+          records.map((record) => ({
+            played_at: record.playedAt,
+            duration_seconds: record.durationSeconds,
+          })),
+          null,
+          2,
+        );
+      }
+
+      async function writeRecordsFile() {
+        const writable = await recordsFileHandle.createWritable();
+        try {
+          await writable.write(getFileContents());
+          await writable.close();
+        } catch (error) {
+          await writable.abort();
+          throw error;
+        }
+      }
+
+      function downloadRecordsFile() {
+        const file = new Blob([getFileContents()], { type: "application/json" });
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "records.json";
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        fileStatus.textContent =
+          "Direct file access is unavailable in this browser; records.json was downloaded.";
+      }
+
+      async function chooseRecordsFile() {
+        if (!window.showSaveFilePicker) {
+          downloadRecordsFile();
+          return;
+        }
+
+        try {
+          let handle = recordsFileHandle;
+          if (handle) {
+            const permission = await handle.requestPermission({ mode: "readwrite" });
+            if (permission !== "granted") {
+              fileStatus.textContent = "File access was not granted.";
+              return;
+            }
+          } else {
+            handle = await window.showSaveFilePicker({
+              suggestedName: "records.json",
+              types: [{
+                description: "JSON file",
+                accept: { "application/json": [".json"] },
+              }],
+            });
+          }
+
+          const existingFile = await handle.getFile();
+          const fileRecords = existingFile.size
+            ? normalizeRecords(JSON.parse(await existingFile.text()))
+            : [];
+          records = mergeRecords(records, fileRecords);
+          recordsFileHandle = handle;
+
+          let handleRemembered = true;
+          try {
+            await rememberFileHandle(handle);
+          } catch (error) {
+            handleRemembered = false;
+            fileStatus.textContent = `File connected for this session, but its permission could not be remembered: ${error.message}`;
+          }
+
+          try {
+            localStorage.setItem(recordsKey, JSON.stringify(records));
+          } catch (error) {
+            storageNotice.textContent = `Could not update browser history: ${error.message}`;
+            storageNotice.hidden = false;
+          }
+          await writeRecordsFile();
+          renderRecords();
+          fileStatus.textContent = handleRemembered
+            ? "records.json is connected. New attempts will be saved to this file."
+            : "records.json is connected for this session. Choose it again after reloading.";
+        } catch (error) {
+          if (error.name !== "AbortError") {
+            fileStatus.textContent = `Could not connect records.json: ${error.message}`;
+          }
         }
       }
 
@@ -244,7 +409,7 @@
         }
       }
 
-      function saveRecord(durationSeconds) {
+      async function saveRecord(durationSeconds) {
         records.push({
           playedAt: new Date().toISOString(),
           durationSeconds,
@@ -258,6 +423,18 @@
           storageNotice.hidden = false;
         }
         renderRecords();
+
+        if (recordsFileHandle) {
+          try {
+            await writeRecordsFile();
+            fileStatus.textContent = "Attempt saved to records.json.";
+          } catch (error) {
+            fileStatus.textContent = `Could not save records.json: ${error.message}`;
+          }
+        } else {
+          fileStatus.textContent =
+            "Attempt saved in this browser. Choose or create records.json to save it to a file.";
+        }
       }
 
       function updateTimer() {
@@ -281,7 +458,7 @@
         messageLabel.textContent = "You changed windows or tabs.";
         startButton.textContent = "Play again";
         startButton.hidden = false;
-        saveRecord(duration);
+        void saveRecord(duration);
       }
 
       function showNextTip() {
@@ -323,6 +500,7 @@
       }
 
       startButton.addEventListener("click", startGame);
+      fileButton.addEventListener("click", chooseRecordsFile);
       document.addEventListener("visibilitychange", handleFocusLoss);
       window.addEventListener("blur", () => {
         window.setTimeout(() => {
@@ -338,6 +516,52 @@
       if (storageNotice.textContent) {
         storageNotice.hidden = false;
       }
+
+      async function restoreRecordsFile() {
+        if (!window.showSaveFilePicker) {
+          fileButton.textContent = "Download records.json";
+          fileStatus.textContent =
+            "This browser cannot write files directly. Download records.json to save a copy.";
+          return;
+        }
+
+        try {
+          recordsFileHandle = await getSavedFileHandle();
+          if (!recordsFileHandle) {
+            fileStatus.textContent =
+              "Choose or create records.json to save attempts to a local file.";
+            return;
+          }
+
+          const permission = await recordsFileHandle.queryPermission({
+            mode: "readwrite",
+          });
+          if (permission !== "granted") {
+            fileStatus.textContent =
+              "Click the file button to grant access to the saved records.json.";
+            return;
+          }
+
+          const file = await recordsFileHandle.getFile();
+          const fileRecords = file.size
+            ? normalizeRecords(JSON.parse(await file.text()))
+            : [];
+          records = mergeRecords(records, fileRecords);
+          await writeRecordsFile();
+          try {
+            localStorage.setItem(recordsKey, JSON.stringify(records));
+          } catch (error) {
+            storageNotice.textContent = `Could not update browser history: ${error.message}`;
+            storageNotice.hidden = false;
+          }
+          renderRecords();
+          fileStatus.textContent = "records.json is connected.";
+        } catch (error) {
+          fileStatus.textContent = `Could not restore records.json access: ${error.message}`;
+        }
+      }
+
+      void restoreRecordsFile();
     </script>
   </body>
 </html>
